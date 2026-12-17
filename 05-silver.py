@@ -19,7 +19,7 @@ class Upserter:
         
     def upsert(self, df_micro_batch, batch_id):
         df_micro_batch.createOrReplaceTempView(self.temp_view_name)
-        df_micro_batch._jdf.sparkSession().sql(self.merge_query)
+        df_micro_batch.sparkSession.sql(self.merge_query)
 
 # COMMAND ----------
 
@@ -39,7 +39,7 @@ class CDCUpserter:
         df_micro_batch.filter(F.col("update_type").isin(["new", "update"])) \
                 .withColumn("rank", F.rank().over(window)).filter("rank == 1").drop("rank") \
                 .createOrReplaceTempView(self.temp_view_name)
-        df_micro_batch._jdf.sparkSession().sql(self.merge_query)
+        df_micro_batch.sparkSession.sql(self.merge_query)
 
 # COMMAND ----------
 
