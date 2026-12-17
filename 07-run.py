@@ -68,12 +68,29 @@ GL = Gold(env)
 
 # COMMAND ----------
 
-BZ.consume(once, processing_time)
+def is_serverless():
+    # Serverless compute has no SparkContext
+    try:
+        spark.sparkContext
+        return False
+    except Exception:
+        return True
 
 # COMMAND ----------
 
-SL.upsert(once, processing_time)
-
-# COMMAND ----------
-
-GL.upsert(once, processing_time)
+if once or not is_serverless():
+    BZ.consume(once, processing_time)
+    SL.upsert(once, processing_time)
+    GL.upsert(once, processing_time)
+else:
+    # Serverless does not support continuous triggers (processingTime).
+    # Emulate stream mode: run the whole pipeline incrementally with availableNow,
+    # wait processing_time, and repeat until the notebook/job is cancelled.
+    import time
+    interval = int(processing_time.split()[0]) * (60 if "minute" in processing_time else 1)
+    print(f"Serverless detected: emulating stream mode with availableNow runs every {interval} seconds")
+    while True:
+        BZ.consume(True, processing_time)
+        SL.upsert(True, processing_time)
+        GL.upsert(True, processing_time)
+        time.sleep(interval)

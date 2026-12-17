@@ -31,7 +31,7 @@ job_payload = \
                 "task_key": "stream-test-task",
                 "run_if": "ALL_SUCCESS",
                 "notebook_task": {
-                    "notebook_path": "/Repos/SBIT/SBIT/07-run",
+                    "notebook_path": "/Repos/SBIT/databricks_study/07-run",
                     "source": "WORKSPACE"
                 },
                 "job_cluster_key": "Job_cluster",
