@@ -4,7 +4,7 @@ env = dbutils.widgets.get("Environment")
 
 # COMMAND ----------
 
-# MAGIC %run ./02-setup
+# MAGIC %run ./02_set_up
 
 # COMMAND ----------
 

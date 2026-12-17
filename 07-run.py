@@ -26,7 +26,7 @@ except Exception as e:
 
 # COMMAND ----------
 
-# MAGIC %run ./02-setup
+# MAGIC %run ./02_set_up
 
 # COMMAND ----------
 
