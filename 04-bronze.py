@@ -10,6 +10,22 @@ def set_scheduler_pool(pool_name):
     except Exception:
         pass
 
+def await_streams(queries):
+    # Wait for the given streaming queries. If one fails, raise a short error that
+    # contains only the Python part of the message instead of the long JVM stack trace.
+    import re
+    for query in queries:
+        try:
+            query.awaitTermination()
+        except Exception as e:
+            msg = str(e)
+            start = msg.find("Traceback (most recent call last)")
+            detail = msg[start:] if start >= 0 else msg
+            jvm = re.search(r"\n\s*at [\w$.]+\(", detail)
+            if jvm:
+                detail = detail[:jvm.start()]
+            raise RuntimeError(f"STREAM FAILED: {query.name}\n{detail.strip()[:4000]}") from None
+
 # COMMAND ----------
 
 class Bronze():
@@ -117,12 +133,11 @@ class Bronze():
         import time
         start = int(time.time())
         print(f"\nStarting bronze layer consumption ...")
-        self.consume_user_registration(once, processing_time) 
-        self.consume_gym_logins(once, processing_time) 
-        self.consume_kafka_multiplex(once, processing_time)
+        queries = [self.consume_user_registration(once, processing_time),
+                   self.consume_gym_logins(once, processing_time),
+                   self.consume_kafka_multiplex(once, processing_time)]
         if once:
-            for stream in spark.streams.active:
-                stream.awaitTermination()
+            await_streams(queries)
         print(f"Completed bronze layer consumtion {int(time.time()) - start} seconds")
         
         

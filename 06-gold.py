@@ -10,6 +10,22 @@ def set_scheduler_pool(pool_name):
     except Exception:
         pass
 
+def await_streams(queries):
+    # Wait for the given streaming queries. If one fails, raise a short error that
+    # contains only the Python part of the message instead of the long JVM stack trace.
+    import re
+    for query in queries:
+        try:
+            query.awaitTermination()
+        except Exception as e:
+            msg = str(e)
+            start = msg.find("Traceback (most recent call last)")
+            detail = msg[start:] if start >= 0 else msg
+            jvm = re.search(r"\n\s*at [\w$.]+\(", detail)
+            if jvm:
+                detail = detail[:jvm.start()]
+            raise RuntimeError(f"STREAM FAILED: {query.name}\n{detail.strip()[:4000]}") from None
+
 # COMMAND ----------
 
 class Upserter:
@@ -81,10 +97,9 @@ class Gold():
         import time
         start = int(time.time())
         print(f"\nExecuting gold layer upsert ...")
-        self.upsert_workout_bpm_summary(once, processing_time)
+        queries = [self.upsert_workout_bpm_summary(once, processing_time)]
         if once:
-            for stream in spark.streams.active:
-                stream.awaitTermination()
+            await_streams(queries)
         print(f"Completed gold layer upsert {int(time.time()) - start} seconds")
         
         
