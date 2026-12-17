@@ -15,10 +15,14 @@ else:
 
 # COMMAND ----------
 
-spark.conf.set("spark.sql.shuffle.partitions", sc.defaultParallelism)
-spark.conf.set("spark.databricks.delta.optimizeWrite.enabled", True)
-spark.conf.set("spark.databricks.delta.autoCompact.enabled", True)
-spark.conf.set("spark.sql.streaming.stateStore.providerClass", "com.databricks.sql.streaming.state.RocksDBStateStoreProvider")
+# Classic clusters only: serverless manages these settings itself and does not support sc / most spark.conf.set calls
+try:
+    spark.conf.set("spark.sql.shuffle.partitions", spark.sparkContext.defaultParallelism)
+    spark.conf.set("spark.databricks.delta.optimizeWrite.enabled", True)
+    spark.conf.set("spark.databricks.delta.autoCompact.enabled", True)
+    spark.conf.set("spark.sql.streaming.stateStore.providerClass", "com.databricks.sql.streaming.state.RocksDBStateStoreProvider")
+except Exception as e:
+    print(f"Skipping Spark configs (serverless?): {type(e).__name__}")
 
 # COMMAND ----------
 
