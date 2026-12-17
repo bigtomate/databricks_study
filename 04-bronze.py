@@ -3,6 +3,15 @@
 
 # COMMAND ----------
 
+def set_scheduler_pool(pool_name):
+    # Scheduler pools need SparkContext, which serverless compute does not support
+    try:
+        spark.sparkContext.setLocalProperty("spark.scheduler.pool", pool_name)
+    except Exception:
+        pass
+
+# COMMAND ----------
+
 class Bronze():
     def __init__(self, env):        
         self.Conf = Config()
@@ -24,7 +33,7 @@ class Bronze():
                         .option("header", "true")
                         .load(self.landing_zone + "/registered_users_bz")
                         .withColumn("load_time", F.current_timestamp()) 
-                        .withColumn("source_file", F.input_file_name())
+                        .withColumn("source_file", F.col("_metadata.file_path"))
                     )
                         
         # Use append mode because bronze layer is expected to insert only from source
@@ -34,7 +43,7 @@ class Bronze():
                                  .outputMode("append") \
                                  .queryName("registered_users_bz_ingestion_stream")
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "bronze_p2")
+        set_scheduler_pool("bronze_p2")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).toTable(f"{self.catalog}.{self.db_name}.registered_users_bz")
@@ -53,7 +62,7 @@ class Bronze():
                         .option("header", "true") 
                         .load(self.landing_zone + "/gym_logins_bz") 
                         .withColumn("load_time", F.current_timestamp())
-                        .withColumn("source_file", F.input_file_name())
+                        .withColumn("source_file", F.col("_metadata.file_path"))
                     )
         
         # Use append mode because bronze layer is expected to insert only from source
@@ -63,7 +72,7 @@ class Bronze():
                                  .outputMode("append") \
                                  .queryName("gym_logins_bz_ingestion_stream")
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "bronze_p2")
+        set_scheduler_pool("bronze_p2")
             
         if once == True:
             return stream_writer.trigger(availableNow=True).toTable(f"{self.catalog}.{self.db_name}.gym_logins_bz")
@@ -83,7 +92,7 @@ class Bronze():
                         .option("cloudFiles.format", "json")
                         .load(self.landing_zone + "/kafka_multiplex_bz")                        
                         .withColumn("load_time", F.current_timestamp())       
-                        .withColumn("source_file", F.input_file_name())
+                        .withColumn("source_file", F.col("_metadata.file_path"))
                         .join(F.broadcast(df_date_lookup), 
                               [F.to_date((F.col("timestamp")/1000).cast("timestamp")) == F.col("date")], 
                               "left")
@@ -96,7 +105,7 @@ class Bronze():
                                  .outputMode("append") \
                                  .queryName("kafka_multiplex_bz_ingestion_stream")
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "bronze_p1")
+        set_scheduler_pool("bronze_p1")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).toTable(f"{self.catalog}.{self.db_name}.kafka_multiplex_bz")

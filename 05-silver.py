@@ -3,6 +3,15 @@
 
 # COMMAND ----------
 
+def set_scheduler_pool(pool_name):
+    # Scheduler pools need SparkContext, which serverless compute does not support
+    try:
+        spark.sparkContext.setLocalProperty("spark.scheduler.pool", pool_name)
+    except Exception:
+        pass
+
+# COMMAND ----------
+
 class Upserter:
     def __init__(self, merge_query, temp_view_name):
         self.merge_query = merge_query
@@ -89,7 +98,7 @@ class Silver():
                                  .queryName("users_upsert_stream")
                         )
 
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p2")
+        set_scheduler_pool("silver_p2")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -134,7 +143,7 @@ class Silver():
                                  .queryName("gym_logs_upsert_stream")
                         )
 
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p3")
+        set_scheduler_pool("silver_p3")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -192,7 +201,7 @@ class Silver():
                                .queryName("user_profile_stream")
                         )
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p3")
+        set_scheduler_pool("silver_p3")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -237,7 +246,7 @@ class Silver():
                                  .queryName("workouts_upsert_stream")
                         )
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p3")
+        set_scheduler_pool("silver_p3")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -280,7 +289,7 @@ class Silver():
                                  .queryName("heart_rate_upsert_stream")
                         )
 
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p2")
+        set_scheduler_pool("silver_p2")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -343,7 +352,7 @@ class Silver():
                                  .queryName("user_bins_upsert_stream")
                         )
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p3")
+        set_scheduler_pool("silver_p3")
 
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -406,7 +415,7 @@ class Silver():
                                  .queryName("completed_workouts_upsert_stream")
                         )
 
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p1")
+        set_scheduler_pool("silver_p1")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
@@ -471,7 +480,7 @@ class Silver():
                                  .queryName("workout_bpm_upsert_stream")
                         )
 
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "silver_p2")
+        set_scheduler_pool("silver_p2")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()

@@ -3,6 +3,15 @@
 
 # COMMAND ----------
 
+def set_scheduler_pool(pool_name):
+    # Scheduler pools need SparkContext, which serverless compute does not support
+    try:
+        spark.sparkContext.setLocalProperty("spark.scheduler.pool", pool_name)
+    except Exception:
+        pass
+
+# COMMAND ----------
+
 class Upserter:
     def __init__(self, merge_query, temp_view_name):
         self.merge_query = merge_query
@@ -60,7 +69,7 @@ class Gold():
                                  .queryName("workout_bpm_summary_upsert_stream")
                         )
         
-        spark.sparkContext.setLocalProperty("spark.scheduler.pool", "gold_p1")
+        set_scheduler_pool("gold_p1")
         
         if once == True:
             return stream_writer.trigger(availableNow=True).start()
