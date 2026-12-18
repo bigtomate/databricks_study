@@ -65,6 +65,9 @@ if setup_required:
     run_step("history validation", HL.validate)
 else:
     spark.sql(f"USE {SH.catalog}.{SH.db_name}")
+    # Reload history if an earlier run created the tables but failed before loading it
+    if spark.table(f"{SH.catalog}.{SH.db_name}.date_lookup").count() == 0:
+        run_step("history load", HL.load_history)
 
 # COMMAND ----------
 

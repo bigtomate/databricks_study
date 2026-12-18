@@ -12,11 +12,18 @@ class HistoryLoader():
         self.db_name = Conf.db_name
         
     def load_date_lookup(self):        
-        print(f"Loading date_lookup table...", end='')        
-        spark.sql(f"""INSERT OVERWRITE TABLE {self.catalog}.{self.db_name}.date_lookup 
-                SELECT date, week, year, month, dayofweek, dayofmonth, dayofyear, week_part 
-                FROM json.`{self.test_data_dir}/6-date-lookup.json/`""")
-        print("Done")
+        from pyspark.sql import functions as F
+        print(f"Loading date_lookup table...", end='')
+        source = f"{self.test_data_dir}/6-date-lookup.json"
+        df = (spark.read.json(source)
+                   .select(F.col("date").cast("date"), F.col("week").cast("int"), F.col("year").cast("int"),
+                           F.col("month").cast("int"), F.col("dayofweek").cast("int"), F.col("dayofmonth").cast("int"),
+                           F.col("dayofyear").cast("int"), F.col("week_part").cast("string")))
+        count = df.count()
+        if count == 0:
+            raise ValueError(f"No rows read from {source}")
+        df.write.mode("overwrite").saveAsTable(f"{self.catalog}.{self.db_name}.date_lookup")
+        print(f"Done ({count} rows)")
         
     def load_history(self):
         import time
