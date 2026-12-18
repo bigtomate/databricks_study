@@ -1,0 +1,64 @@
+# GitLab equivalent of the course's Azure DevOps pipelines:
+#   build  -> azure_build_pipeline.yaml   (collect notebooks, publish as artifact)
+#   deploy -> SBIT Deploy Pipeline        (import notebooks into the workspace)
+#   test   -> SBIT Deploy Pipeline        (run 08-batch-test as a job, fail on test failure)
+#
+# Required CI/CD variables (Settings > CI/CD > Variables, masked):
+#   DATABRICKS_HOST   e.g. https://adb-1234567890123456.7.azuredatabricks.net
+#   DATABRICKS_TOKEN  personal access token or service principal token
+# Optional:
+#   DEPLOY_PATH       workspace folder for the notebooks (default /Shared/databricks_study)
+#   TEST_ENVIRONMENT  catalog used by the batch test (default dev) - the test drops and recreates <catalog>.sbit_db
+
+stages:
+  - build
+  - deploy
+  - test
+
+build:
+  stage: build
+  image: python:3.10
+  rules:
+    - if: $CI_COMMIT_BRANCH          # every branch push (Azure: branches include '*')
+  variables:
+    GIT_STRATEGY: clone              # fresh checkout (Azure: clean: true)
+  before_script:
+    - pip install pytest requests setuptools wheel
+  script:
+    - mkdir -p build
+    - cp ./*.* build/                # same file selection as Azure "Get Changes"
+    - ls -l build
+  artifacts:
+    name: "DatabricksBuild-$CI_PIPELINE_ID"   # Azure: ArtifactName DatabricksBuild
+    paths:
+      - build/
+    expire_in: 30 days
+
+.databricks:
+  image: python:3.10
+  before_script:
+    - curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+    - databricks --version
+    - test -n "$DATABRICKS_HOST" && test -n "$DATABRICKS_TOKEN" || (echo "Set DATABRICKS_HOST and DATABRICKS_TOKEN CI/CD variables" && exit 1)
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH   # release automatically from the default branch
+    - if: $CI_COMMIT_BRANCH                         # other branches: start the release by hand
+      when: manual
+      allow_failure: true
+
+deploy:
+  extends: .databricks
+  stage: deploy
+  needs: [build]                     # uses the build artifact (Azure: release artifact _SBIT)
+  resource_group: databricks         # never deploy/test two pipelines at the same time
+  script:
+    - bash ci/deploy-notebooks.sh build
+
+integration-test:
+  extends: .databricks
+  stage: test
+  needs: [deploy]
+  resource_group: databricks
+  timeout: 90m
+  script:
+    - bash ci/run-integration-test.sh
