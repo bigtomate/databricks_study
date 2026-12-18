@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 dbutils.widgets.text("Environment", "dev", "Set the current environment/catalog name")
 env = dbutils.widgets.get("Environment")
 
