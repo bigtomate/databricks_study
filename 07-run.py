@@ -2,12 +2,30 @@
 dbutils.widgets.text("Environment", "dev", "Set the current environment/catalog name")
 dbutils.widgets.text("RunType", "once", "Set once to run as a batch")
 dbutils.widgets.text("ProcessingTime", "5 seconds", "Set the microbatch interval")
+dbutils.widgets.text("ReturnErrors", "false", "Return errors to the calling notebook instead of failing")
 
 # COMMAND ----------
 
 env = dbutils.widgets.get("Environment")
 once = True if dbutils.widgets.get("RunType")=="once" else False
 processing_time = dbutils.widgets.get("ProcessingTime")
+return_errors = dbutils.widgets.get("ReturnErrors") == "true"
+
+def run_step(step_name, fn):
+    # Run one pipeline step. When called from another notebook with ReturnErrors=true,
+    # hand a short error message back to the caller (dbutils.notebook.run hides it otherwise).
+    import json, re
+    try:
+        fn()
+    except Exception as e:
+        if not return_errors:
+            raise
+        msg = str(e)
+        jvm = re.search(r"\n\s*at [\w$.]+\(", msg)
+        if jvm:
+            msg = msg[:jvm.start()]
+        dbutils.notebook.exit(json.dumps({"status": "FAILED", "step": step_name, "error": msg.strip()[:5000]}))
+
 if once:
     print(f"Starting sbit in batch mode.")
 else:
@@ -41,10 +59,10 @@ HL = HistoryLoader(env)
 
 setup_required = spark.sql(f"SHOW DATABASES IN {SH.catalog}").filter(f"databaseName == '{SH.db_name}'").count() != 1
 if setup_required:
-    SH.setup()
-    SH.validate()
-    HL.load_history()
-    HL.validate()
+    run_step("setup", SH.setup)
+    run_step("setup validation", SH.validate)
+    run_step("history load", HL.load_history)
+    run_step("history validation", HL.validate)
 else:
     spark.sql(f"USE {SH.catalog}.{SH.db_name}")
 
@@ -79,9 +97,9 @@ def is_serverless():
 # COMMAND ----------
 
 if once or not is_serverless():
-    BZ.consume(once, processing_time)
-    SL.upsert(once, processing_time)
-    GL.upsert(once, processing_time)
+    run_step("bronze", lambda: BZ.consume(once, processing_time))
+    run_step("silver", lambda: SL.upsert(once, processing_time))
+    run_step("gold", lambda: GL.upsert(once, processing_time))
 else:
     # Serverless does not support continuous triggers (processingTime).
     # Emulate stream mode: run the whole pipeline incrementally with availableNow,

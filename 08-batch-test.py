@@ -2,6 +2,15 @@
 dbutils.widgets.text("Environment", "dev", "Set the current environment/catalog name")
 env = dbutils.widgets.get("Environment")
 
+def run_pipeline():
+    # Run 07-run and show its error here instead of only "Workload failed"
+    import json
+    result = dbutils.notebook.run("./07-run", 600, {"Environment": env, "RunType": "once", "ReturnErrors": "true"})
+    if result:
+        r = json.loads(result)
+        if r.get("status") == "FAILED":
+            raise RuntimeError(f"07-run failed at step '{r['step']}':\n{r['error']}")
+
 # COMMAND ----------
 
 # MAGIC %run ./02_set_up
@@ -13,7 +22,7 @@ SH.cleanup()
 
 # COMMAND ----------
 
-dbutils.notebook.run("./07-run", 600, {"Environment": env, "RunType": "once"})
+run_pipeline()
 
 # COMMAND ----------
 
@@ -34,7 +43,7 @@ HL.validate()
 PR =Producer()
 PR.produce(1)
 PR.validate(1)
-dbutils.notebook.run("./07-run", 600, {"Environment": env, "RunType": "once"})
+run_pipeline()
 
 # COMMAND ----------
 
@@ -61,7 +70,7 @@ GL.validate(1)
 
 PR.produce(2)
 PR.validate(2)
-dbutils.notebook.run("./07-run", 600, {"Environment": env, "RunType": "once"})
+run_pipeline()
 
 # COMMAND ----------
 
